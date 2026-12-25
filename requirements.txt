@@ -1,0 +1,4 @@
+-r requirements-pi.txt
+mlx==0.33.0; sys_platform == "darwin"
+mlx[cpu]==0.33.0; sys_platform == "linux"
+pytest==9.2.0
