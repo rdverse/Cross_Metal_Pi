@@ -22,7 +22,7 @@ from .frames import (
 )
 
 WORK = {"light": 0, "heavy": 2}  # per-patch layers that can run before the frame is complete
-FULL_WIDTH, SMALL_WIDTH = 192, 48  # numbers per patch; the small model is only for checks
+FULL_WIDTH, SMALL_WIDTH = 192, 24  # numbers per patch; the small model is only for checks
 HEADS, FINAL_BLOCKS, MERGE, OUTPUTS = 6, 4, 4, 16
 TOKENS = (PATCH_ROWS // MERGE) * (PATCH_COLS // MERGE)
 

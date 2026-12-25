@@ -32,8 +32,8 @@ Three processes on one Mac pass frames through a slowed connection. The GPU proc
 | Decide what would stop you first | SC-001 to SC-004, written before any run on the Mac |
 | Right answer first | Every setting is compared with the reference before timing |
 | Fair measurements | Shuffled order, warm-up dropped, separate rounds for picking and judging |
-| Say what is not known | Warnings for a wrong machine, a quick run and an inaccurate link |
-| Few parts | Six small files, one extra dependency on the Mac |
+| Say what is not known | Warnings for a wrong or busy machine, a quick run, uneven rounds and an inaccurate link |
+| Few parts | Seven small files, one extra dependency on the Mac |
 
 ## Project Structure
 
@@ -45,6 +45,7 @@ tilebench/
   receiver.py   GPU process and its small model
   verdict.py    the rules in SC-001
   run.py        starts everything, measures, prints and saves
+  idle.py       a separate check: does the Mac get slower while it waits?
 tests/          one file per part
 ```
 

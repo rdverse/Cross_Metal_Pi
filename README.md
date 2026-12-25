@@ -15,7 +15,9 @@ uv pip install -r requirements.txt
 .venv/bin/python -m tilebench.run
 ```
 
-The last command prints a verdict and saves the numbers in `results/`, which git ignores.
+The last command prints a verdict and saves the numbers in `results/`, which git ignores. Do not act on a run that prints a warning.
+
+To see whether the Mac gets slower while it waits for data, run `.venv/bin/python -m tilebench.idle`.
 
 ## Work on it
 
