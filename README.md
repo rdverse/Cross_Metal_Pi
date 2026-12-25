@@ -1,5 +1,7 @@
 # Cross_Metal_Pi
 
+[![CI](https://github.com/rdverse/Cross_Metal_Pi/actions/workflows/ci.yml/badge.svg)](https://github.com/rdverse/Cross_Metal_Pi/actions/workflows/ci.yml)
+
 A research project: can a compiler split one vision pipeline between a Raspberry Pi and a Mac, and choose the split, the tile size and the pixel layout together?
 
 **Now at step 1:** find out on the Mac alone whether tile size and layout matter at all. See the [spec](specs/001-tile-stream-test/spec.md) and [what we know so far](specs/001-tile-stream-test/research.md).
