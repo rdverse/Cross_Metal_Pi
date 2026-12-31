@@ -184,5 +184,15 @@ def test_a_paused_process_is_still_ended(monkeypatch):
     with helper("sender"):
         os.kill(started[0].pid, signal.SIGSTOP)
         os.waitpid(started[0].pid, os.WUNTRACED)  # returns once it is really paused
-    assert started[0].returncode == -signal.SIGKILL
+    # Linux only ends a paused process by force. macOS ends it when asked.
+    assert started[0].returncode in (-signal.SIGTERM, -signal.SIGKILL)
     assert time.perf_counter() - begin < 10
+
+
+def test_a_process_that_refuses_to_end_is_killed(monkeypatch):
+    monkeypatch.setattr(run, "STOP_LIMIT", 0.3)
+    code = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print(1, flush=True); time.sleep(60)"
+    started = fake_module(monkeypatch, code)
+    with helper("sender"):
+        pass
+    assert started[0].returncode == -signal.SIGKILL

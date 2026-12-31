@@ -52,7 +52,7 @@ def helper(module, *arguments):
         try:
             process.wait(STOP_LIMIT)
         except subprocess.TimeoutExpired:
-            process.kill()  # a paused process ignores the polite request
+            process.kill()  # on Linux, a paused process ignores the polite request
             process.wait()
 
 

@@ -84,7 +84,7 @@ The bytes are in [Protocol](protocol.md), the work in [The model](model.md) and 
 
 ## Stop
 
-Leaving the `with` block in `run.main` terminates the slow link, the gigabit link and then the sender, also after an error. A process that has not ended 2 seconds after being asked is killed. This matters for a paused process, which would otherwise never end. A sender on another machine keeps running, ready for the next test.
+Leaving the `with` block in `run.main` terminates the slow link, the gigabit link and then the sender, also after an error. A process that has not ended 2 seconds after being asked is killed. This matters for a paused process on Linux, which would otherwise never end. On macOS it ends when asked. A sender on another machine keeps running, ready for the next test.
 
 | What goes wrong | What happens |
 |---|---|

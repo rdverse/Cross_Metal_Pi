@@ -6,7 +6,7 @@
 
 - **The limit is on silence: 10 seconds without a byte.** The longest normal wait is well under a second, so 10 seconds is never reached by a slow frame.
 - **The receiver holds the limit.** Everything passes through it, so one limit covers a stalled camera, link and network. The sender has none, because long pauses between requests are normal there.
-- **Processes that do not end are killed.** A paused process ignores the request to end, so without this the test would hang while cleaning up.
+- **Processes that do not end are killed.** On Linux, a paused process ignores the request to end, so without this the test would hang while cleaning up.
 - **The sender closes the connection on any error**, so a bad request ends at once instead of after 10 seconds.
 - **A real network replaces the slowed links.** Putting a slowed link in between would measure the link again, not the network.
 - **Two options, one on each side**: `--port` for the sender and `--camera` for the test. No new file, message or dependency.

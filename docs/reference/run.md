@@ -15,7 +15,7 @@ The main command: starts the processes, checks the answers, measures, judges, pr
 
 ### `helper(module, *arguments)`
 
-A context manager that runs `python -m tilebench.<module>` and gives the port it prints. It uses the same Python as the caller. It raises `TimeoutError` if that line takes longer than `START_LIMIT`, and `ChildProcessError` if the process ends first. On leaving, it asks the process to end, and kills it after `STOP_LIMIT`. A paused process only reacts to being killed.
+A context manager that runs `python -m tilebench.<module>` and gives the port it prints. It uses the same Python as the caller. It raises `TimeoutError` if that line takes longer than `START_LIMIT`, and `ChildProcessError` if the process ends first. On leaving, it asks the process to end, and kills it after `STOP_LIMIT`. On Linux, a paused process only reacts to being killed.
 
 ### `connect(camera=None)`
 
