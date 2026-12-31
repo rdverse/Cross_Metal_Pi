@@ -7,6 +7,7 @@ The GPU side: the model, and the client that feeds it. Shapes and costs are in [
 | `WORK` | `{'light': 0, 'heavy': 2}` | Per-patch layers that run before the frame is complete |
 | `FULL_WIDTH` | `192` | Numbers per patch |
 | `SMALL_WIDTH` | `24` | The same for `--quick` and the tests |
+| `STALL_LIMIT` | `10` | Seconds without a single byte before a connection counts as stalled |
 | `HEADS` | `6` | Attention heads. Must divide twice the width |
 | `FINAL_BLOCKS` | `4` | Transformer blocks on the whole frame |
 | `MERGE` | `4` | 4x4 patches become one token |
@@ -53,19 +54,25 @@ Normalize, multiply, ReLU, multiply. `layer` is a pair from `mlp`. The caller ad
 
 ### `class Receiver`
 
-One connection to one link, with a buffer for one frame that is reused for every request.
+One connection to a link or a sender, with a buffer for one frame that is reused for every request.
 
-### `Receiver.__init__(port)`
+### `Receiver.__init__(name, address)`
 
-Connects to `127.0.0.1` and turns on `TCP_NODELAY`.
+Connects to `address`, a pair of host and port, and turns on `TCP_NODELAY`. `name` is the link's name, for error messages. The time limit given to the connection stays on the socket, so it covers every later read and write too. Raises `ConnectionError` with the address if it cannot connect.
 
 ### `Receiver.run(model, number, pieces, layout)`
 
 Asks for one frame and processes it. Returns the answer as a numpy array, and a dict with `latency_ms`, `arrival_ms` and `packing_ms`. What each covers is in [Timing](../timing.md#what-the-clock-covers).
 
+The work is in `_run`. This function only catches its errors and adds the link's name, the setting and the number of complete pieces.
+
+Raises `ConnectionError` if the connection closes before the last byte, and `TimeoutError` if nothing moves for `STALL_LIMIT` seconds. The limit starts again with every read that brings data.
+
+### `Receiver._run(model, number, pieces, layout, done)`
+
+`done` is an empty list that it fills with the work of each piece, so that `run` can see how far it came.
+
 1. Start the clock and send the request.
 2. For each piece: wait until it is complete, note the time, and record its work. With more than one piece, start that work now.
 3. Record the whole-frame work, compute the answer, and stop the clock.
 4. Read the trailer.
-
-Raises `ConnectionError` if the connection closes before the last byte. It has no time limit.

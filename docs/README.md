@@ -23,6 +23,7 @@ Reference, one page per file: [frames](reference/frames.md), [sender](reference/
 | Patch | A 16x16 square of pixels. A frame has 8160 |
 | Piece, band, tile | One full-width horizontal strip of a frame, sent and processed as a unit |
 | Layout | The order of a piece's pixels: `rows` or `patches` |
+| Link | What frames travel over: `gigabit` or `slow`, both slowed on one machine, or `network`, a real one |
 | Setting | One number of pieces with one layout, such as `(17, "rows")` |
 | Work | How many layers run on each piece before the frame is complete: `light` or `heavy` |
 | Round | One pass over every link, work and setting |

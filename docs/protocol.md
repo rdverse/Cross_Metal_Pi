@@ -4,7 +4,9 @@ Everything the processes send each other, byte by byte. The code is in [frames](
 
 ## The connection
 
-Plain TCP on `127.0.0.1`. Each receiver has one connection to its link, and that link has one to the sender. A connection is used for every frame, one request at a time. There is no greeting and no goodbye: closing the socket ends it.
+Plain TCP. On one machine it runs on `127.0.0.1`: each receiver has one connection to its link, and that link has one to the sender. With `--camera`, one receiver connects straight to the sender on the other machine. The bytes are the same.
+
+A connection is used for every frame, one request at a time. There is no greeting and no goodbye: closing the socket ends it. The sender also closes it when it gets a request it cannot serve. The receiver gives up after 10 seconds without a byte. The sender has no such limit, because long pauses between requests are normal.
 
 Every socket sets `TCP_NODELAY`, so that a 7-byte request or a small last chunk is sent at once instead of being held back to join later data. The sender also asks for a 4 MiB send buffer. A frame is about 2 MiB, so if the system grants it, the sender can hand over a whole frame without waiting for the link.
 

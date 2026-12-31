@@ -2,7 +2,7 @@
 
 ## What the clock covers
 
-One clock, `time.perf_counter()` in the GPU process. No other process's clock is compared with it.
+One clock, `time.perf_counter()` in the GPU process. No other process's clock is compared with it, so it works the same when the camera is on another machine.
 
 ```text
  start                                arrived              end
@@ -58,7 +58,7 @@ Requests go back at full speed, on a second thread.
 
 ## Order and warm-up
 
-For the full test, one round is 48 combinations: 2 links, 2 amounts of work and 12 settings. Each combination runs 6 frames in a row. The first is thrown away as a warm-up, and the round keeps the median of the other 5 for each timing.
+For the full test, one round is 48 combinations: 2 links, 2 amounts of work and 12 settings. Each combination runs 6 frames in a row. With `--camera` there is one link, so 24 combinations and half the timed runs below. The first is thrown away as a warm-up, and the round keeps the median of the other 5 for each timing.
 
 | | Full | `--quick` |
 |---|---|---|
@@ -69,7 +69,7 @@ For the full test, one round is 48 combinations: 2 links, 2 amounts of work and 
 
 The order is shuffled again for each round, so slow drift, such as heat, does not always hit the same setting. The shuffle starts from seed 0, so every run uses the same orders.
 
-Before that, `check_answers` runs all 48 combinations once and compares each answer with the reference. Every number has to be within 0.01.
+Before that, `check_answers` runs every combination once and compares each answer with the reference. Every number has to be within 0.01.
 
 ## The waiting check
 

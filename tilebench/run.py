@@ -2,6 +2,8 @@
 
 python -m tilebench.run            about three minutes on a Mac
 python -m tilebench.run --quick    checks that everything works, with a small model
+python -m tilebench.run --camera pi.local:7200
+                                   uses a camera on another machine, over the real network
 """
 
 import argparse
@@ -10,6 +12,7 @@ import os
 import platform
 import random
 import re
+import select
 import subprocess
 import sys
 from contextlib import contextmanager
@@ -28,6 +31,7 @@ LINKS = {"gigabit": 117e6, "slow": 25e6}  # bytes per second
 SETTINGS = [(pieces, layout) for pieces in PIECES for layout in LAYOUTS]
 LINK_TOLERANCE = 0.05
 BUSY_LOAD = 3  # programs already running at the start; the test itself needs about three cores
+START_LIMIT, STOP_LIMIT = 30, 2  # seconds for another process to get ready, and to end when asked
 SLOW_ROUND, NOISY = 1.25, 0.10  # see noisy_share
 
 
@@ -37,13 +41,34 @@ def helper(module, *arguments):
     command = [sys.executable, "-m", f"tilebench.{module}", *map(str, arguments)]
     process = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)
     try:
+        if not select.select([process.stdout], [], [], START_LIMIT)[0]:
+            raise TimeoutError(f"{module} was not ready after {START_LIMIT} seconds")
         port = process.stdout.readline()
         if not port:
-            raise RuntimeError(f"{module} did not start")
+            raise ChildProcessError(f"{module} did not start")
         yield int(port)
     finally:
         process.terminate()
-        process.wait()
+        try:
+            process.wait(STOP_LIMIT)
+        except subprocess.TimeoutExpired:
+            process.kill()  # a paused process ignores the polite request
+            process.wait()
+
+
+@contextmanager
+def connect(camera=None):
+    """Yield {link: receiver}: slowed links on this machine, or the real network to a camera elsewhere."""
+    if camera:
+        yield {"network": Receiver("network", camera)}
+        return
+    with (
+        helper("sender") as sender,
+        helper("link", sender, LINKS["gigabit"]) as gigabit,
+        helper("link", sender, LINKS["slow"]) as slow,
+    ):
+        ports = {"gigabit": gigabit, "slow": slow}
+        yield {link: Receiver(link, ("127.0.0.1", port)) for link, port in ports.items()}
 
 
 def close_enough(answer, reference):
@@ -81,22 +106,31 @@ def measure(receivers, models, rounds, frames):
     return results
 
 
-def link_errors(results):
-    """How far each link was from its set speed, from whole frames sent as rows."""
-    errors = {}
-    for link, speed in LINKS.items():
+def links_in(results):
+    return sorted({r["link"] for r in results})
+
+
+def link_speeds(results):
+    """Bytes per second on each link, from whole frames sent as rows."""
+    speeds = {}
+    for link in links_in(results):
         times = [
             r["arrival_ms"]
             for r in results
             if r["link"] == link and r["pieces"] == 1 and r["layout"] == "rows"
         ]
-        errors[link] = median(times) / (FRAME_BYTES / speed * 1e3) - 1
-    return errors
+        speeds[link] = FRAME_BYTES / median(times) * 1e3
+    return speeds
+
+
+def link_errors(speeds):
+    """How much longer than set each slowed link took. A real network has no set speed, so it is left out."""
+    return {link: LINKS[link] / speed - 1 for link, speed in speeds.items() if link in LINKS}
 
 
 def verdicts(results):
     found = []
-    for link in LINKS:
+    for link in links_in(results):
         for work in WORK:
             rounds = {}
             for r in results:
@@ -180,7 +214,7 @@ def save(name, about, record):
     return path
 
 
-def show(results, found, errors):
+def show(results, found, speeds, errors):
     for one in found:
         link, work = one["link"], one["work"]
         print(f"\n{link} link, {work} work per piece: middle latency in ms (lowest to highest round)")
@@ -201,31 +235,43 @@ def show(results, found, errors):
                 f"with {a['best'][0]} pieces, {a['best'][1]}, against {a['baseline'][0]}, {a['baseline'][1]}"
             )
     print()
-    for link, error in errors.items():
-        print(f"The {link} link ran {error:+.1%} from its set time.")
+    for link, speed in speeds.items():
+        compared = f", {errors[link]:+.1%} from its set time" if link in errors else ""
+        print(f"The {link} link carried {speed / 1e6:.1f} MB/s{compared}.")
+
+
+def address(text):
+    """Read HOST:PORT."""
+    host, _, port = text.rpartition(":")
+    if not host:
+        raise ValueError
+    return host.strip("[]"), int(port)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("--quick", action="store_true", help="two short rounds with a small model")
-    quick = parser.parse_args().quick
+    parser.add_argument(
+        "--camera", type=address, metavar="HOST:PORT", help="where tilebench.sender --port runs"
+    )
+    options = parser.parse_args()
+    quick, camera = options.quick, options.camera
     rounds, frames, width = (2, 1, SMALL_WIDTH) if quick else (8, 5, FULL_WIDTH)
 
     about = machine()
     models = {work: Model(layers, width) for work, layers in WORK.items()}
-    with (
-        helper("sender") as sender,
-        helper("link", sender, LINKS["gigabit"]) as gigabit,
-        helper("link", sender, LINKS["slow"]) as slow,
-    ):
-        receivers = {"gigabit": Receiver(gigabit), "slow": Receiver(slow)}
-        print("Checking that every setting gives the same answer")
-        check_answers(receivers, models)
-        print("Measuring")
-        results = measure(receivers, models, rounds, frames)
+    try:
+        with connect(camera) as receivers:
+            print("Checking that every setting gives the same answer", flush=True)
+            check_answers(receivers, models)
+            print("Measuring", flush=True)
+            results = measure(receivers, models, rounds, frames)
+    except OSError as error:  # includes every lost connection and passed time limit
+        sys.exit(f"Stopped, and nothing was saved. {error}")
 
-    found, errors, noisy = verdicts(results), link_errors(results), noisy_share(results)
-    show(results, found, errors)
+    speeds, found, noisy = link_speeds(results), verdicts(results), noisy_share(results)
+    errors = link_errors(speeds)
+    show(results, found, speeds, errors)
     warnings = reasons_for_doubt(about, quick, errors, noisy)
     for warning in warnings:
         print("WARNING:", warning)
@@ -233,6 +279,8 @@ def main():
     record = {
         "warnings": warnings,
         "needed_gain": NEEDED,
+        "two_machines": camera is not None,
+        "link_speeds": speeds,
         "link_errors": errors,
         "noisy_share": noisy,
         "verdicts": found,
