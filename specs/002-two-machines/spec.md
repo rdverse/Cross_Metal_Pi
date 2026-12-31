@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-31
 
-**Status**: Built and checked on Linux, not yet run on a Mac or a Raspberry Pi
+**Status**: Built. Checked on Linux, and on a Mac without a second machine. Not yet run on a Raspberry Pi
 
 **Input**: Two limits written down in the [technical documentation](../../docs/architecture.md): the test waits forever if a process stalls, and it only works on one machine.
 

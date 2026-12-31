@@ -8,5 +8,5 @@
 - [x] T004 [US1] Pause the camera, a link and a camera on another network stack, and see the test end
 - [x] T005 [US2] Run `--quick` between two network stacks, with only numpy on the camera side
 - [x] T006 Update `README.md` and `docs/`
-- [ ] T007 Run the full test once on the Mac, to see that its numbers have not moved
+- [x] T007 Run the full test once on the Mac, to see that its numbers have not moved
 - [ ] T008 [US2] Decide what a run with a real Pi must show, then run it
