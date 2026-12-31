@@ -23,6 +23,7 @@ from .frames import (
 
 WORK = {"light": 0, "heavy": 2}  # per-patch layers that can run before the frame is complete
 FULL_WIDTH, SMALL_WIDTH = 192, 24  # numbers per patch; the small model is only for checks
+STALL_LIMIT = 10  # seconds without a single byte; a whole frame takes 0.08 on the slow link
 HEADS, FINAL_BLOCKS, MERGE, OUTPUTS = 6, 4, 4, 16
 TOKENS = (PATCH_ROWS // MERGE) * (PATCH_COLS // MERGE)
 
@@ -88,17 +89,30 @@ def _mlp(x, layer):
 
 
 class Receiver:
-    def __init__(self, port):
-        self.sock = socket.create_connection(("127.0.0.1", port))
+    def __init__(self, name, address):
+        self.name = name
+        try:
+            self.sock = socket.create_connection(address, timeout=STALL_LIMIT)  # also limits every later wait
+        except OSError as error:
+            raise ConnectionError(f"{name}: cannot connect to {address[0]}:{address[1]} ({error})") from error
         self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.buffer = np.empty(FRAME_BYTES, dtype=np.uint8)
         self.trailer = bytearray(TRAILER.size)
 
     def run(self, model, number, pieces, layout):
         """Ask for one frame and process it. Returns the answer and the timings in ms."""
+        done = []
+        try:
+            return self._run(model, number, pieces, layout, done)
+        except (TimeoutError, ConnectionError) as error:
+            stalled = isinstance(error, TimeoutError)
+            problem = f"nothing moved for {STALL_LIMIT} seconds" if stalled else "the connection closed"
+            place = f"after {len(done)} of {pieces} pieces of frame {number}, sent as {layout}"
+            raise type(error)(f"{self.name}: {problem} {place}") from error
+
+    def _run(self, model, number, pieces, layout, done):
         start = time.perf_counter()
         self.sock.sendall(REQUEST.pack(number, pieces, LAYOUTS.index(layout)))
-        done = []
         for piece in self.buffer.reshape(pieces, -1):
             if not receive_exactly(self.sock, piece):
                 raise ConnectionError("the sender closed the connection in the middle of a frame")

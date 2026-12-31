@@ -2,7 +2,7 @@
 
 A research project: can a compiler split one vision pipeline between a Raspberry Pi and a Mac, and choose the split, the tile size and the pixel layout together?
 
-**Status: step 1. The compiler does not exist yet.** What exists is `tilebench`, a speed test that runs on one Mac. It finds out whether tile size and pixel layout change the result at all, before anything is built or bought.
+**Status: step 1. The compiler does not exist yet.** What exists is `tilebench`, a speed test that runs on one Mac, or on a Mac and a Pi. It finds out whether tile size and pixel layout change the result at all, before anything is built or bought.
 
 ## How it works
 
@@ -31,9 +31,30 @@ uv pip install -r requirements.txt
 |---|---|
 | `python -m tilebench.run` | The full test, about three minutes. Prints a verdict |
 | `python -m tilebench.run --quick` | Checks that everything works, with a small model |
+| `python -m tilebench.run --camera HOST:PORT` | The same test with a [camera on another machine](#with-a-real-pi) |
 | `python -m tilebench.idle` | Checks whether the Mac gets slower while it waits for data |
 
 Every run saves its numbers in `results/`, which git ignores. Do not act on a run that prints a warning.
+
+If a process stalls or a connection drops, the test stops within seconds, says where it was, and saves nothing.
+
+### With a real Pi
+
+This has been checked between two separate network stacks on one Linux machine, not yet on a Pi. The Pi needs Python 3.12 or newer, numpy and this repository, at the same commit as on the Mac. On the Pi:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-pi.txt
+.venv/bin/python -m tilebench.sender --port 7200
+```
+
+It prints `7200` when it is ready, and runs until you press Ctrl-C. Then on the Mac, with your Pi's name or address:
+
+```sh
+.venv/bin/python -m tilebench.run --camera pi.local:7200
+```
+
+Anyone on the same network can connect to that port. They can only ask for the built-in random test frames, but use it on a network you trust.
 
 ## Read more
 
@@ -42,6 +63,7 @@ Every run saves its numbers in `results/`, which git ignores. Do not act on a ru
 | How the code works, down to each byte, tensor and function | [Technical documentation](docs/README.md) |
 | What step 1 must show, and what would stop the project | [Spec](specs/001-tile-stream-test/spec.md) |
 | Why the test is built this way | [Plan](specs/001-tile-stream-test/plan.md) |
+| What changed so that a real Pi can connect | [Spec 002](specs/002-two-machines/spec.md) |
 | What was calculated or checked beforehand | [Research](specs/001-tile-stream-test/research.md) |
 | The rules every change follows | [Principles](.specify/memory/constitution.md) |
 
